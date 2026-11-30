@@ -1,0 +1,30 @@
+{
+  "name": "Lock-Nut — Coffre-Fort Privé",
+  "short_name": "Lock-Nut",
+  "description": "Coffre-fort chiffré AES-256-GCM pour mots de passe et notes sécurisées, verrouillé à votre appareil et synchronisé sur Google Drive.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06130e",
+  "theme_color": "#06130e",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7dc88"/>
+      <stop offset="50%" stop-color="#d4af37"/>
+      <stop offset="100%" stop-color="#8f6b14"/>
+    </linearGradient>
+    <radialGradient id="bgGrad" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#143827"/>
+      <stop offset="100%" stop-color="#06130e"/>
+    </radialGradient>
+  </defs>
+  <rect width="120" height="120" rx="26" fill="url(#bgGrad)"/>
+  <!-- Shackle -->
+  <path d="M40 50 V34 A20 20 0 0 1 80 34 V50" fill="none" stroke="url(#goldGrad)" stroke-width="8" stroke-linecap="round"/>
+  <!-- Hexagonal Nut -->
+  <polygon points="60,34 94,53 94,91 60,110 26,91 26,53" fill="url(#goldGrad)" stroke="#fae6a2" stroke-width="1.5"/>
+  <!-- Inner bevel -->
+  <polygon points="60,41 88,57 88,87 60,103 32,87 32,57" fill="#7a5c12" opacity="0.55"/>
+  <!-- Locking ring teeth -->
+  <circle cx="60" cy="72" r="24" fill="none" stroke="#f7dc88" stroke-width="3.5" stroke-dasharray="4 5.5"/>
+  <!-- Dark center hole -->
+  <circle cx="60" cy="72" r="20" fill="#06130e" stroke="#f7dc88" stroke-width="1.5"/>
+  <!-- Keyhole -->
+  <circle cx="60" cy="68" r="5.5" fill="url(#goldGrad)"/>
+  <path d="M57 71 L63 71 L65 84 L55 84 Z" fill="url(#goldGrad)"/>
+</svg>
