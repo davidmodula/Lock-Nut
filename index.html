@@ -825,7 +825,7 @@
             <option value="notes">Tout importer tel quel vers Notes sécurisées</option>
           </select>
         </div>
-        <input id="joplin-files" type="file" accept=".jex,.tar,.md,.txt,application/x-tar,application/octet-stream" multiple class="input" onchange="handleJoplinImport(event)" />
+        <input id="joplin-files" type="file" accept="*/*" multiple class="input" onchange="handleJoplinImport(event)" />
       </div>
 
       <!-- Emergency Recovery & Local Backup -->
@@ -2093,6 +2093,12 @@
       return files;
     }
 
+    function looksLikeTarArchive(bytes) {
+      if (!bytes || bytes.length < 263) return false;
+      const magic = td.decode(bytes.subarray(257, 262));
+      return magic === 'ustar';
+    }
+
     function parseJoplinRawItem(rawText, fallbackName) {
       const lines = rawText.replace(/\r\n/g, '\n').split('\n');
       let metaStart = lines.length;
@@ -2135,17 +2141,6 @@
       return /\b(pw|ppw|mdp|pass|password|mot\s*de\s*passe|mots\s*de\s*passe|codes?|accès|acces|login|comptes?)\b/i.test(combined);
     }
 
-    // Parse a multi-account paragraph block like:
-    //   Native instruments
-    //   dodj_beat@hotmail.com
-    //   969Racing
-    // OR:
-    //   Beatport
-    //   User. Op3r
-    //   dodj_beat@hotmail.com
-    //   969Racing
-    // OR single-line:
-    //   Nvidia avec dodjmix@gmail.com
     function parseParagraphToAccount(blockLines, categoryName, fallbackTitle) {
       const lines = blockLines.map(l => l.trim()).filter(Boolean);
       if (!lines.length) return null;
@@ -2156,7 +2151,6 @@
       let url = '';
       const extraNotes = [];
 
-      // Single-line pattern e.g. "Nvidia avec dodjmix@gmail.com"
       if (lines.length === 1) {
         const emailInline = lines[0].match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
         const urlInline = lines[0].match(/https?:\/\/[^\s)]+/i);
@@ -2179,7 +2173,6 @@
         };
       }
 
-      // Multi-line block: line 0 is Service title, remaining lines hold user/email/password/url
       const remaining = lines.slice(1);
       const unassigned = [];
 
@@ -2202,12 +2195,10 @@
           else extraNotes.push(line);
           continue;
         }
-        // Email address without label
         if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(line)) {
           if (!username) {
             username = line;
           } else {
-            // Already have a username (e.g. "User. Op3r"), keep email in notes so nothing is lost
             extraNotes.push('Courriel : ' + line);
           }
           continue;
@@ -2215,8 +2206,6 @@
         unassigned.push(line);
       }
 
-      // Assign remaining lines: if username is still empty and there are 2+ lines, first is username & second is password;
-      // if username is already set and 1+ line remains, first unassigned line is the password!
       if (!username && unassigned.length >= 2) {
         username = unassigned.shift();
         password = unassigned.shift();
@@ -2244,13 +2233,11 @@
     }
 
     function splitNoteIntoPasswordEntries(noteTitle, body, parentNotebook) {
-      // Category becomes the Joplin note title (e.g. "PW musique/studio"), cleaned of leading "PW " if desired or kept intact
       const cleanCat = (noteTitle || parentNotebook || 'Import Joplin').trim();
       if (!state.data.categories.includes(cleanCat)) {
         state.data.categories.push(cleanCat);
       }
 
-      // Split body by one or more blank lines into individual account blocks
       const rawBlocks = (body || '')
         .replace(/\r\n/g, '\n')
         .split(/\n\s*\n+/)
@@ -2260,7 +2247,6 @@
       if (!rawBlocks.length) return 0;
 
       let added = 0;
-      // Add in reverse so the top item in Joplin appears first in Lock-Nut
       for (let i = rawBlocks.length - 1; i >= 0; i--) {
         const entry = parseParagraphToAccount(rawBlocks[i], cleanCat, noteTitle);
         if (entry) {
@@ -2295,9 +2281,11 @@
       try {
         for (const f of files) {
           const lowerName = f.name.toLowerCase();
+          const buf = await f.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          const isTar = lowerName.endsWith('.jex') || lowerName.endsWith('.tar') || looksLikeTarArchive(bytes);
 
-          if (lowerName.endsWith('.jex') || lowerName.endsWith('.tar')) {
-            const buf = await f.arrayBuffer();
+          if (isTar) {
             const entries = extractTarFiles(buf);
             if (!entries.length) {
               showToast('Archive .jex vide ou illisible.');
@@ -2346,8 +2334,8 @@
               }
             }
           } else {
-            const content = await f.text();
-            const fallback = f.name.replace(/\.(md|txt)$/i, '');
+            const content = td.decode(bytes);
+            const fallback = f.name.replace(/\.(md|txt|jex|tar)$/i, '');
             const parsed = parseJoplinRawItem(content, fallback);
 
             if (mode === 'passwords' || (mode === 'smart' && isPasswordNote(parsed.title, ''))) {
@@ -2368,7 +2356,7 @@
           if (noteCount > 0) parts.push(`${noteCount} note(s)`);
           showToast(`Importé et chiffré : ${parts.join(' et ')} !`);
         } else {
-          showToast('Aucun élément trouvé dans le fichier sélectionné.');
+          showToast('Aucune note trouvée dans le fichier sélectionné.');
         }
       } catch (err) {
         console.error(err);
