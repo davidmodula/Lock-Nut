@@ -828,6 +828,20 @@
         <input id="note-search" type="search" class="input" placeholder="Rechercher dans tes notes, étiquettes..." oninput="renderNotes()" />
       </div>
       <div id="note-books-row" class="chips-row"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button id="btn-note-select-mode" class="btn-outline" style="padding:7px 12px;font-size:0.8rem;" onclick="toggleNoteSelectMode()">☑️ Sélectionner et effacer</button>
+        <button class="btn-outline" style="padding:7px 12px;font-size:0.8rem;" onclick="openNoteCleanupModal()">🧹 Ménage rapide</button>
+      </div>
+      <div id="note-bulk-bar" class="bulk-bar hidden">
+        <div>
+          <strong id="note-sel-count" style="color:var(--gold-light);">0</strong> note(s) sélectionnée(s)
+          <button type="button" class="btn-outline" style="padding:4px 8px;font-size:0.74rem;margin-left:6px;" onclick="selectAllFilteredNotes()">Tout cocher</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-outline" style="padding:5px 10px;font-size:0.78rem;" onclick="bulkMoveNotebook()">📓 Carnet</button>
+          <button type="button" class="btn-danger" style="padding:5px 10px;font-size:0.78rem;" onclick="bulkDeleteNotes()">🗑️ Effacer sélection</button>
+        </div>
+      </div>
       <div id="note-list"></div>
     </main>
 
@@ -1046,7 +1060,7 @@
   </div>
 
   <!-- =========================================================
-       MODAL: FAST BULK CLEANUP
+       MODAL: FAST BULK CLEANUP (PASSWORDS)
        ========================================================= -->
   <div id="modal-cleanup" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-cleanup')">
     <div class="modal">
@@ -1081,6 +1095,46 @@
         <strong style="color:#ff8e8e;">4. Vider tous les mots de passe</strong>
         <p class="small-muted" style="margin:4px 0 10px;">Efface uniquement la liste des mots de passe (les notes sécurisées restent intactes).</p>
         <button class="btn-danger" style="width:100%;" onclick="cleanupWipeAllPasswords()">Tout vider (Mots de passe)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: FAST BULK CLEANUP (NOTES)
+       ========================================================= -->
+  <div id="modal-note-cleanup" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-note-cleanup')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">🧹 Ménage rapide des notes</h3>
+        <button class="icon-btn" onclick="closeModal('modal-note-cleanup')">✕</button>
+      </div>
+      <div id="note-cleanup-stats" class="card" style="padding:12px;margin-bottom:14px;font-size:0.86rem;"></div>
+
+      <div class="card" style="padding:12px;">
+        <strong style="color:var(--gold-light);">1. Supprimer les doublons exacts</strong>
+        <p class="small-muted" style="margin:4px 0 10px;">Garde une seule copie lorsque le titre et le contenu d'une note sont identiques.</p>
+        <button class="btn-gold" style="width:100%;" onclick="cleanupExactNoteDuplicates()">Supprimer les doublons exacts</button>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <strong style="color:var(--gold-light);">2. Supprimer les notes vides</strong>
+        <p class="small-muted" style="margin:4px 0 10px;">Efface les notes qui n'ont aucun texte ni contenu.</p>
+        <button class="btn-outline" style="width:100%;" onclick="cleanupEmptyNotes()">Supprimer les notes vides</button>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <strong style="color:var(--gold-light);">3. Supprimer un carnet entier</strong>
+        <p class="small-muted" style="margin:4px 0 10px;">Retire le carnet sélectionné ainsi que toutes les notes qu'il contient.</p>
+        <div class="pw-row">
+          <select id="cleanup-book-select" class="input"></select>
+          <button class="btn-danger" onclick="cleanupDeleteNotebook()">Supprimer</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px;border-color:rgba(224,93,93,0.4);">
+        <strong style="color:#ff8e8e;">4. Vider toutes les notes</strong>
+        <p class="small-muted" style="margin:4px 0 10px;">Efface uniquement la liste des notes (les mots de passe restent intacts).</p>
+        <button class="btn-danger" style="width:100%;" onclick="cleanupWipeAllNotes()">Tout vider (Notes)</button>
       </div>
     </div>
   </div>
@@ -1286,6 +1340,8 @@
       selectedPwIds: new Set(),
       pwFieldUnlocked: false,
       noteBook: 'Tous',
+      noteSelectMode: false,
+      selectedNoteIds: new Set(),
       noteEditMode: false,
       currentNoteId: null,
       dirty: false,
@@ -2155,10 +2211,165 @@
     }
 
     // =========================================================================
-    // 9. NOTES SÉCURISÉES (JOPLIN STYLE + INTERACTIVE MARKDOWN)
+    // 9. NOTES SÉCURISÉES + SÉLECTION MULTIPLE + MÉNAGE RAPIDE
     // =========================================================================
-    function renderNotes() {
+    function toggleNoteSelectMode() {
+      state.noteSelectMode = !state.noteSelectMode;
+      if (!state.noteSelectMode) state.selectedNoteIds.clear();
+      document.getElementById('btn-note-select-mode').classList.toggle('active', state.noteSelectMode);
+      updateNoteBulkBar();
+      renderNotes();
+    }
+
+    function toggleNoteSelection(id) {
+      if (state.selectedNoteIds.has(id)) state.selectedNoteIds.delete(id);
+      else state.selectedNoteIds.add(id);
+      updateNoteBulkBar();
+      renderNotes();
+    }
+
+    function getFilteredNotes() {
       const q = (document.getElementById('note-search').value || '').toLowerCase().trim();
+      return state.data.notes
+        .filter(n => {
+          if (state.noteBook !== 'Tous' && n.notebook !== state.noteBook) return false;
+          if (!q) return true;
+          return [n.title, n.body, n.notebook, (n.tags || []).join(' ')].some(v => (v || '').toLowerCase().includes(q));
+        })
+        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    }
+
+    function selectAllFilteredNotes() {
+      const ids = getFilteredNotes().map(n => n.id);
+      const allSelected = ids.length > 0 && ids.every(id => state.selectedNoteIds.has(id));
+      if (allSelected) {
+        ids.forEach(id => state.selectedNoteIds.delete(id));
+      } else {
+        ids.forEach(id => state.selectedNoteIds.add(id));
+      }
+      updateNoteBulkBar();
+      renderNotes();
+    }
+
+    function updateNoteBulkBar() {
+      const bar = document.getElementById('note-bulk-bar');
+      bar.classList.toggle('hidden', !state.noteSelectMode);
+      document.getElementById('note-sel-count').textContent = String(state.selectedNoteIds.size);
+    }
+
+    async function bulkDeleteNotes() {
+      const count = state.selectedNoteIds.size;
+      if (!count) return showToast('Sélectionne au moins une note à effacer.');
+      if (!confirm(`Confirmation : effacer définitivement ${count} note(s) sélectionnée(s) ?`)) return;
+      state.data.notes = state.data.notes.filter(n => !state.selectedNoteIds.has(n.id));
+      state.selectedNoteIds.clear();
+      updateNoteBulkBar();
+      await persistVaultLocally();
+      renderNotes();
+      showToast(`${count} note(s) effacée(s).`);
+    }
+
+    async function bulkMoveNotebook() {
+      const count = state.selectedNoteIds.size;
+      if (!count) return showToast('Sélectionne au moins une note.');
+      const targetBook = prompt('Nouveau carnet :', state.data.notebooks[0] || 'Personnel');
+      if (!targetBook || !targetBook.trim()) return;
+      const clean = targetBook.trim();
+      if (!state.data.notebooks.includes(clean)) state.data.notebooks.push(clean);
+      state.data.notes.forEach(n => {
+        if (state.selectedNoteIds.has(n.id)) n.notebook = clean;
+      });
+      state.selectedNoteIds.clear();
+      updateNoteBulkBar();
+      await persistVaultLocally();
+      renderNotes();
+      showToast(`${count} note(s) déplacée(s) vers "${clean}".`);
+    }
+
+    function openNoteCleanupModal() {
+      const total = state.data.notes.length;
+      const seen = new Set();
+      let dupCount = 0;
+      let emptyCount = 0;
+      for (const n of state.data.notes) {
+        const key = `${(n.title||'').trim().toLowerCase()}|${(n.body||'').trim()}`;
+        if (seen.has(key)) dupCount++;
+        else seen.add(key);
+        if (!(n.body || '').trim()) emptyCount++;
+      }
+
+      document.getElementById('note-cleanup-stats').innerHTML =
+        `Total actuel : <strong>${total}</strong> note(s)<br/>` +
+        `Doublons exacts : <strong style="color:var(--gold-light);">${dupCount}</strong> • ` +
+        `Notes vides : <strong style="color:var(--gold-light);">${emptyCount}</strong>`;
+
+      const sel = document.getElementById('cleanup-book-select');
+      sel.innerHTML = state.data.notebooks.map(b => {
+        const cnt = state.data.notes.filter(n => n.notebook === b).length;
+        return `<option value="${escapeHtml(b)}">${escapeHtml(b)} (${cnt})</option>`;
+      }).join('');
+
+      document.getElementById('modal-note-cleanup').classList.remove('hidden');
+    }
+
+    async function cleanupExactNoteDuplicates() {
+      const seen = new Set();
+      const kept = [];
+      let removed = 0;
+      for (const n of state.data.notes) {
+        const key = `${(n.title||'').trim().toLowerCase()}|${(n.body||'').trim()}`;
+        if (seen.has(key)) removed++;
+        else { seen.add(key); kept.push(n); }
+      }
+      if (!removed) return showToast('Aucun doublon exact trouvé dans les notes.');
+      if (!confirm(`Confirmation : supprimer ${removed} note(s) en doublon exact ?`)) return;
+      state.data.notes = kept;
+      await persistVaultLocally();
+      renderNotes();
+      openNoteCleanupModal();
+      showToast(`${removed} doublon(s) de note supprimé(s).`);
+    }
+
+    async function cleanupEmptyNotes() {
+      const before = state.data.notes.length;
+      state.data.notes = state.data.notes.filter(n => (n.body || '').trim());
+      const removed = before - state.data.notes.length;
+      if (!removed) return showToast('Aucune note vide trouvée.');
+      if (!confirm(`Confirmation : supprimer ${removed} note(s) vide(s) ?`)) return;
+      await persistVaultLocally();
+      renderNotes();
+      openNoteCleanupModal();
+      showToast(`${removed} note(s) vide(s) supprimée(s).`);
+    }
+
+    async function cleanupDeleteNotebook() {
+      const book = document.getElementById('cleanup-book-select').value;
+      if (!book) return;
+      const cnt = state.data.notes.filter(n => n.notebook === book).length;
+      if (!confirm(`Confirmation : supprimer le carnet "${book}" et ses ${cnt} note(s) ?`)) return;
+      state.data.notes = state.data.notes.filter(n => n.notebook !== book);
+      state.data.notebooks = state.data.notebooks.filter(b => b !== book);
+      if (state.noteBook === book) state.noteBook = 'Tous';
+      await persistVaultLocally();
+      renderNotes();
+      openNoteCleanupModal();
+      showToast(`Carnet "${book}" supprimé.`);
+    }
+
+    async function cleanupWipeAllNotes() {
+      const cnt = state.data.notes.length;
+      if (!cnt) return showToast('La liste des notes est déjà vide.');
+      if (!confirm(`Confirmation : effacer TOUTES les ${cnt} notes ? Tes mots de passe resteront intacts.`)) return;
+      state.data.notes = [];
+      state.selectedNoteIds.clear();
+      updateNoteBulkBar();
+      await persistVaultLocally();
+      renderNotes();
+      closeModal('modal-note-cleanup');
+      showToast('Toutes les notes ont été effacées.');
+    }
+
+    function renderNotes() {
       const row = document.getElementById('note-books-row');
       const allBooks = ['Tous', ...state.data.notebooks];
 
@@ -2166,31 +2377,31 @@
         `<button class="chip ${state.noteBook === b ? 'active' : ''}" onclick="selectNoteBook('${escapeHtml(b)}')">${escapeHtml(b)}</button>`
       ).join('') + `<button class="chip add-chip" onclick="addNotebook()">+ Carnet</button>`;
 
-      const list = state.data.notes
-        .filter(n => {
-          if (state.noteBook !== 'Tous' && n.notebook !== state.noteBook) return false;
-          if (!q) return true;
-          return [n.title, n.body, n.notebook, (n.tags || []).join(' ')].some(v => (v || '').toLowerCase().includes(q));
-        })
-        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-
+      const list = getFilteredNotes();
       const container = document.getElementById('note-list');
       if (!list.length) {
         container.innerHTML = `<div class="empty-state">Aucune note sécurisée.<br/>Clique sur <strong>+</strong> ou importe ton archive Joplin <strong>.jex / .md</strong> dans l'onglet Sécurité.</div>`;
         return;
       }
 
-      container.innerHTML = list.map(n => `
-        <div class="card" onclick="openNoteModal('${n.id}', false)" style="cursor:pointer;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <strong style="color:var(--gold-light);font-size:1rem;">${n.pinned ? '📌 ' : ''}${escapeHtml(n.title)}</strong>
-            <span class="badge-cat" style="margin-top:0;">${escapeHtml(n.notebook || 'Général')}</span>
-          </div>
-          <div class="small-muted" style="margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
-            ${escapeHtml((n.body || '').replace(/[#*`]/g, ''))}
+      container.innerHTML = list.map(n => {
+        const checked = state.selectedNoteIds.has(n.id);
+        const clickAction = state.noteSelectMode ? `toggleNoteSelection('${n.id}')` : `openNoteModal('${n.id}', false)`;
+        return `
+        <div class="card item-card ${checked ? 'selected' : ''}" onclick="${clickAction}" style="cursor:pointer;">
+          ${state.noteSelectMode ? `<input type="checkbox" class="sel-check" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); toggleNoteSelection('${n.id}')" />` : ''}
+          <div class="item-info">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="color:var(--gold-light);font-size:1rem;">${n.pinned ? '📌 ' : ''}${escapeHtml(n.title)}</strong>
+              <span class="badge-cat" style="margin-top:0;">${escapeHtml(n.notebook || 'Général')}</span>
+            </div>
+            <div class="small-muted" style="margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+              ${escapeHtml((n.body || '').replace(/[#*`]/g, ''))}
+            </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function selectNoteBook(b) {
@@ -2363,6 +2574,8 @@
       const title = document.getElementById('note-title').value || 'cette note';
       if (!id || !confirm(`Confirmation : effacer définitivement "${title}" ?`)) return;
       state.data.notes = state.data.notes.filter(x => x.id !== id);
+      state.selectedNoteIds.delete(id);
+      updateNoteBulkBar();
       await persistVaultLocally();
       closeModal('modal-note');
       renderNotes();
