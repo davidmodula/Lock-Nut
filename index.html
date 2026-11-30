@@ -598,54 +598,6 @@
     .small-muted { font-size: 0.78rem; color: var(--text-muted); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-
-    .bulk-bar {
-      position: sticky;
-      top: 58px;
-      z-index: 28;
-      background: linear-gradient(135deg, #163626, #0b2117);
-      border: 1px solid var(--gold);
-      border-radius: 14px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.45);
-    }
-    .sel-check {
-      width: 22px;
-      height: 22px;
-      accent-color: var(--gold);
-      flex-shrink: 0;
-      cursor: pointer;
-    }
-    .item-card.selected {
-      border-color: var(--gold);
-      background: rgba(212, 175, 55, 0.12);
-    }
-    .lock-pw-banner {
-      background: rgba(212, 175, 55, 0.1);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 8px 11px;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.8rem;
-      color: var(--gold-light);
-    }
-    .input.locked-field {
-      opacity: 0.85;
-      background: #05110c;
-      border-style: dashed;
-      color: var(--gold-light);
-    }
-
     @media print {
       body * { visibility: hidden; }
       #print-recovery-sheet, #print-recovery-sheet * { visibility: visible; }
@@ -797,20 +749,6 @@
         <input id="pw-search" type="search" class="input" placeholder="Rechercher un compte, site, identifiant, note..." oninput="renderPasswords()" />
       </div>
       <div id="pw-cats-row" class="chips-row"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <button id="btn-pw-select-mode" class="btn-outline" style="padding:7px 12px;font-size:0.8rem;" onclick="togglePwSelectMode()">☑️ Sélection multiple</button>
-        <button class="btn-outline" style="padding:7px 12px;font-size:0.8rem;" onclick="openCleanupModal()">🧹 Outils de ménage (921+)</button>
-      </div>
-      <div id="pw-bulk-bar" class="bulk-bar hidden">
-        <div>
-          <strong id="pw-sel-count" style="color:var(--gold-light);">0</strong> sélectionné(s)
-          <button class="btn-outline" style="padding:4px 8px;font-size:0.74rem;margin-left:6px;" onclick="selectAllFilteredPasswords()">Tout cocher</button>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn-outline" style="padding:5px 10px;font-size:0.78rem;" onclick="bulkMoveCategory()">📁 Catégorie</button>
-          <button class="btn-danger" style="padding:5px 10px;font-size:0.78rem;" onclick="bulkDeletePasswords()">🗑️ Supprimer</button>
-        </div>
-      </div>
       <div id="pw-list"></div>
     </main>
 
@@ -951,17 +889,13 @@
       </div>
       <div class="field-group">
         <label class="field-label">Mot de passe</label>
-        <div id="pw-lock-bar" class="lock-pw-banner hidden">
-          <span>🔒 Champ verrouillé contre les modifications accidentelles</span>
-          <button id="btn-unlock-pw-edit" type="button" class="btn-outline" style="padding:4px 10px;font-size:0.76rem;" onclick="unlockPasswordFieldForEdit()">Déverrouiller</button>
-        </div>
         <div class="pw-row">
           <input id="pw-secret" type="password" class="input mono" placeholder="••••••••••••" />
-          <button type="button" class="icon-btn" onclick="toggleSecretField()" title="Afficher/Masquer">👁️</button>
-          <button type="button" class="icon-btn" onclick="copyText(document.getElementById('pw-secret').value, true)" title="Copier sécurisé">📋</button>
+          <button class="icon-btn" onclick="toggleSecretField()" title="Afficher/Masquer">👁️</button>
+          <button class="icon-btn" onclick="copyText(document.getElementById('pw-secret').value, true)" title="Copier sécurisé">📋</button>
         </div>
         <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
-          <button id="btn-gen-pw" type="button" class="btn-outline" style="padding:6px 12px;font-size:0.8rem;" onclick="generateStrongPassword()">🎲 Générer (20 car.)</button>
+          <button class="btn-outline" style="padding:6px 12px;font-size:0.8rem;" onclick="generateStrongPassword()">🎲 Générer (20 car.)</button>
           <label style="font-size:0.82rem;display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--gold-light);">
             <input id="pw-fav" type="checkbox" style="accent-color:var(--gold);" /> Favori ★
           </label>
@@ -1034,46 +968,6 @@
           <button class="btn-gold" style="flex:1;" onclick="saveNoteEntry()">Enregistrer</button>
           <button id="btn-delete-note" class="btn-danger hidden" onclick="deleteNoteEntry()">Supprimer</button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       MODAL: FAST BULK CLEANUP (921+ ENTRIES)
-       ========================================================= -->
-  <div id="modal-cleanup" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-cleanup')">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 class="modal-title">🧹 Ménage rapide des mots de passe</h3>
-        <button class="icon-btn" onclick="closeModal('modal-cleanup')">✕</button>
-      </div>
-      <div id="cleanup-stats" class="card" style="padding:12px;margin-bottom:14px;font-size:0.86rem;"></div>
-
-      <div class="card" style="padding:12px;">
-        <strong style="color:var(--gold-light);">1. Supprimer les doublons exacts</strong>
-        <p class="small-muted" style="margin:4px 0 10px;">Garde une seule copie lorsque le même titre, identifiant et mot de passe apparaissent plusieurs fois.</p>
-        <button class="btn-gold" style="width:100%;" onclick="cleanupExactDuplicates()">Supprimer les doublons exacts</button>
-      </div>
-
-      <div class="card" style="padding:12px;">
-        <strong style="color:var(--gold-light);">2. Supprimer les entrées vides / sans mot de passe</strong>
-        <p class="small-muted" style="margin:4px 0 10px;">Utile si le découpeur Joplin a créé des lignes de notes ou titres sans vrai mot de passe ni identifiant.</p>
-        <button class="btn-outline" style="width:100%;" onclick="cleanupEmptyPasswords()">Supprimer les entrées sans mot de passe ni identifiant</button>
-      </div>
-
-      <div class="card" style="padding:12px;">
-        <strong style="color:var(--gold-light);">3. Supprimer une catégorie entière d'un coup</strong>
-        <p class="small-muted" style="margin:4px 0 10px;">Vide et retire toutes les fiches d'une catégorie issue d'un mauvais import.</p>
-        <div class="pw-row">
-          <select id="cleanup-cat-select" class="input"></select>
-          <button class="btn-danger" onclick="cleanupDeleteCategory()">Supprimer</button>
-        </div>
-      </div>
-
-      <div class="card" style="padding:12px;border-color:rgba(224,93,93,0.4);">
-        <strong style="color:#ff8e8e;">4. Vider tous les mots de passe</strong>
-        <p class="small-muted" style="margin:4px 0 10px;">Efface uniquement la liste des mots de passe pour réimporter proprement (tes notes ne sont pas touchées).</p>
-        <button class="btn-danger" style="width:100%;" onclick="cleanupWipeAllPasswords()">Tout vider (Mots de passe)</button>
       </div>
     </div>
   </div>
@@ -1275,9 +1169,6 @@
       recoveryKeySession: null,
       activeTab: 'passwords',
       pwCategory: 'Tous',
-      pwSelectMode: false,
-      selectedPwIds: new Set(),
-      pwFieldUnlocked: false,
       noteBook: 'Tous',
       noteEditMode: false,
       currentNoteId: null,
@@ -1807,202 +1698,8 @@
       else if (state.activeTab === 'notes') openNoteModal(null, true);
     }
 
-    function togglePwSelectMode() {
-      state.pwSelectMode = !state.pwSelectMode;
-      if (!state.pwSelectMode) state.selectedPwIds.clear();
-      document.getElementById('btn-pw-select-mode').classList.toggle('active', state.pwSelectMode);
-      updateBulkBar();
-      renderPasswords();
-    }
-
-    function togglePwSelection(id) {
-      if (state.selectedPwIds.has(id)) state.selectedPwIds.delete(id);
-      else state.selectedPwIds.add(id);
-      updateBulkBar();
-      renderPasswords();
-    }
-
-    function selectAllFilteredPasswords() {
-      const ids = getFilteredPasswords().map(p => p.id);
-      const allSelected = ids.length > 0 && ids.every(id => state.selectedPwIds.has(id));
-      if (allSelected) {
-        ids.forEach(id => state.selectedPwIds.delete(id));
-      } else {
-        ids.forEach(id => state.selectedPwIds.add(id));
-      }
-      updateBulkBar();
-      renderPasswords();
-    }
-
-    function updateBulkBar() {
-      const bar = document.getElementById('pw-bulk-bar');
-      bar.classList.toggle('hidden', !state.pwSelectMode);
-      document.getElementById('pw-sel-count').textContent = String(state.selectedPwIds.size);
-    }
-
-    async function bulkDeletePasswords() {
-      const count = state.selectedPwIds.size;
-      if (!count) return showToast('Sélectionne au moins une fiche.');
-      if (!confirm(`Supprimer ${count} mot(s) de passe sélectionné(s) ?`)) return;
-      state.data.passwords = state.data.passwords.filter(p => !state.selectedPwIds.has(p.id));
-      state.selectedPwIds.clear();
-      updateBulkBar();
-      await persistVaultLocally();
-      renderPasswords();
-      showToast(`${count} fiche(s) supprimée(s).`);
-    }
-
-    async function bulkMoveCategory() {
-      const count = state.selectedPwIds.size;
-      if (!count) return showToast('Sélectionne au moins une fiche.');
-      const targetCat = prompt('Nouvelle catégorie (ex: Musique & Studio, Banques, À trier) :', state.data.categories[0] || 'Général');
-      if (!targetCat || !targetCat.trim()) return;
-      const clean = targetCat.trim();
-      if (!state.data.categories.includes(clean)) state.data.categories.push(clean);
-      state.data.passwords.forEach(p => {
-        if (state.selectedPwIds.has(p.id)) p.category = clean;
-      });
-      state.selectedPwIds.clear();
-      updateBulkBar();
-      await persistVaultLocally();
-      renderPasswords();
-      showToast(`${count} fiche(s) déplacée(s) vers "${clean}".`);
-    }
-
-    function openCleanupModal() {
-      const total = state.data.passwords.length;
-      const seen = new Set();
-      let dupCount = 0;
-      let emptyCount = 0;
-      for (const p of state.data.passwords) {
-        const key = `${(p.title||'').trim().toLowerCase()}|${(p.username||'').trim().toLowerCase()}|${(p.password||'').trim()}`;
-        if (seen.has(key)) dupCount++;
-        else seen.add(key);
-        if (!(p.password || '').trim() && !(p.username || '').trim()) emptyCount++;
-      }
-
-      document.getElementById('cleanup-stats').innerHTML =
-        `Total actuel : <strong>${total}</strong> mot(s) de passe<br/>` +
-        `Doublons détectés : <strong style="color:var(--gold-light);">${dupCount}</strong> • ` +
-        `Entrées sans mdp ni identifiant : <strong style="color:var(--gold-light);">${emptyCount}</strong>`;
-
-      const sel = document.getElementById('cleanup-cat-select');
-      sel.innerHTML = state.data.categories.map(c => {
-        const cnt = state.data.passwords.filter(p => p.category === c).length;
-        return `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${cnt})</option>`;
-      }).join('');
-
-      document.getElementById('modal-cleanup').classList.remove('hidden');
-    }
-
-    async function cleanupExactDuplicates() {
-      const seen = new Set();
-      const kept = [];
-      let removed = 0;
-      for (const p of state.data.passwords) {
-        const key = `${(p.title||'').trim().toLowerCase()}|${(p.username||'').trim().toLowerCase()}|${(p.password||'').trim()}`;
-        if (seen.has(key)) {
-          removed++;
-        } else {
-          seen.add(key);
-          kept.push(p);
-        }
-      }
-      if (!removed) return showToast('Aucun doublon exact trouvé.');
-      if (!confirm(`Supprimer ${removed} doublon(s) exact(s) ?`)) return;
-      state.data.passwords = kept;
-      await persistVaultLocally();
-      renderPasswords();
-      openCleanupModal();
-      showToast(`${removed} doublon(s) supprimé(s).`);
-    }
-
-    async function cleanupEmptyPasswords() {
-      const before = state.data.passwords.length;
-      state.data.passwords = state.data.passwords.filter(p => (p.password || '').trim() || (p.username || '').trim());
-      const removed = before - state.data.passwords.length;
-      if (!removed) return showToast('Aucune entrée vide trouvée.');
-      if (!confirm(`Supprimer ${removed} fiche(s) sans mot de passe ni identifiant ?`)) return;
-      await persistVaultLocally();
-      renderPasswords();
-      openCleanupModal();
-      showToast(`${removed} fiche(s) supprimée(s).`);
-    }
-
-    async function cleanupDeleteCategory() {
-      const cat = document.getElementById('cleanup-cat-select').value;
-      if (!cat) return;
-      const cnt = state.data.passwords.filter(p => p.category === cat).length;
-      if (!confirm(`Supprimer la catégorie "${cat}" et ses ${cnt} fiche(s) ?`)) return;
-      state.data.passwords = state.data.passwords.filter(p => p.category !== cat);
-      state.data.categories = state.data.categories.filter(c => c !== cat);
-      if (state.pwCategory === cat) state.pwCategory = 'Tous';
-      await persistVaultLocally();
-      renderPasswords();
-      openCleanupModal();
-      showToast(`Catégorie "${cat}" supprimée.`);
-    }
-
-    async function cleanupWipeAllPasswords() {
-      const cnt = state.data.passwords.length;
-      if (!cnt) return showToast('La liste est déjà vide.');
-      if (!confirm(`Supprimer TOUS les ${cnt} mots de passe ? Tes notes resteront intactes.`)) return;
-      state.data.passwords = [];
-      state.selectedPwIds.clear();
-      updateBulkBar();
-      await persistVaultLocally();
-      renderPasswords();
-      closeModal('modal-cleanup');
-      showToast('Tous les mots de passe ont été supprimés.');
-    }
-
-    function applyPasswordFieldLockState(isExisting) {
-      const secretEl = document.getElementById('pw-secret');
-      const lockBar = document.getElementById('pw-lock-bar');
-      const genBtn = document.getElementById('btn-gen-pw');
-      const unlockBtn = document.getElementById('btn-unlock-pw-edit');
-
-      if (!isExisting) {
-        state.pwFieldUnlocked = true;
-        secretEl.readOnly = false;
-        secretEl.classList.remove('locked-field');
-        lockBar.classList.add('hidden');
-        genBtn.disabled = false;
-        return;
-      }
-
-      // Existing entry starts locked against accidental edits
-      state.pwFieldUnlocked = false;
-      secretEl.readOnly = true;
-      secretEl.type = 'password';
-      secretEl.classList.add('locked-field');
-      lockBar.classList.remove('hidden');
-      genBtn.disabled = true;
-      unlockBtn.textContent = 'Déverrouiller';
-    }
-
-    function unlockPasswordFieldForEdit() {
-      state.pwFieldUnlocked = true;
-      const secretEl = document.getElementById('pw-secret');
-      secretEl.readOnly = false;
-      secretEl.type = 'text';
-      secretEl.classList.remove('locked-field');
-      document.getElementById('btn-gen-pw').disabled = false;
-      document.getElementById('btn-unlock-pw-edit').textContent = '✓ Déverrouillé';
-      showToast('Champ mot de passe déverrouillé pour modification.');
-    }
-
-    function getFilteredPasswords() {
-      const q = (document.getElementById('pw-search').value || '').toLowerCase().trim();
-      return state.data.passwords.filter(p => {
-        if (state.pwCategory === 'Favoris ★' && !p.favorite) return false;
-        if (state.pwCategory !== 'Tous' && state.pwCategory !== 'Favoris ★' && p.category !== state.pwCategory) return false;
-        if (!q) return true;
-        return [p.title, p.username, p.url, p.category, p.notes].some(v => (v || '').toLowerCase().includes(q));
-      });
-    }
-
     function renderPasswords() {
+      const q = (document.getElementById('pw-search').value || '').toLowerCase().trim();
       const catsRow = document.getElementById('pw-cats-row');
       const allCats = ['Tous', 'Favoris ★', ...state.data.categories];
 
@@ -2010,33 +1707,33 @@
         `<button class="chip ${state.pwCategory === c ? 'active' : ''}" onclick="selectPwCategory('${escapeHtml(c)}')">${escapeHtml(c)}</button>`
       ).join('') + `<button class="chip add-chip" onclick="addCategory()">+ Catégorie</button>`;
 
-      const list = getFilteredPasswords();
+      const list = state.data.passwords.filter(p => {
+        if (state.pwCategory === 'Favoris ★' && !p.favorite) return false;
+        if (state.pwCategory !== 'Tous' && state.pwCategory !== 'Favoris ★' && p.category !== state.pwCategory) return false;
+        if (!q) return true;
+        return [p.title, p.username, p.url, p.category, p.notes].some(v => (v || '').toLowerCase().includes(q));
+      });
+
       const container = document.getElementById('pw-list');
       if (!list.length) {
         container.innerHTML = `<div class="empty-state">Aucun mot de passe ici.<br/>Clique sur <strong>+</strong> pour en ajouter un ou importe ton fichier Joplin (.jex / .md) dans <strong>Sécurité</strong>.</div>`;
         return;
       }
 
-      container.innerHTML = list.map(p => {
-        const checked = state.selectedPwIds.has(p.id);
-        const clickAction = state.pwSelectMode ? `togglePwSelection('${p.id}')` : `openPasswordModal('${p.id}')`;
-        return `
-        <div class="card item-card ${checked ? 'selected' : ''}" onclick="${clickAction}">
-          ${state.pwSelectMode ? `<input type="checkbox" class="sel-check" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); togglePwSelection('${p.id}')" />` : ''}
+      container.innerHTML = list.map(p => `
+        <div class="card item-card" onclick="openPasswordModal('${p.id}')">
           <div class="item-avatar">${escapeHtml((p.title || '?')[0].toUpperCase())}</div>
           <div class="item-info">
             <div class="item-title">${escapeHtml(p.title)} ${p.favorite ? '<span style="color:var(--gold);">★</span>' : ''}</div>
             <div class="item-sub">${escapeHtml(p.username || p.url || '—')}</div>
             <span class="badge-cat">${escapeHtml(p.category || 'Général')}</span>
           </div>
-          ${state.pwSelectMode ? '' : `
           <div class="item-actions" onclick="event.stopPropagation()">
             <button class="icon-btn" onclick="copyText('${escapeJs(p.username || '')}', false)" title="Copier identifiant">👤</button>
             <button class="icon-btn" onclick="copyText('${escapeJs(p.password || '')}', true)" title="Copier mot de passe">🔑</button>
-          </div>`}
+          </div>
         </div>
-      `;
-      }).join('');
+      `).join('');
     }
 
     function selectPwCategory(c) {
@@ -2074,7 +1771,6 @@
         document.getElementById('pw-notes').value = p.notes || '';
         document.getElementById('pw-fav').checked = !!p.favorite;
         document.getElementById('btn-delete-pw').classList.remove('hidden');
-        applyPasswordFieldLockState(true);
       } else {
         document.getElementById('modal-pw-title').textContent = 'Nouveau mot de passe';
         document.getElementById('pw-edit-id').value = '';
@@ -2085,7 +1781,6 @@
         document.getElementById('pw-notes').value = '';
         document.getElementById('pw-fav').checked = false;
         document.getElementById('btn-delete-pw').classList.add('hidden');
-        applyPasswordFieldLockState(false);
       }
       document.getElementById('modal-pw').classList.remove('hidden');
     }
@@ -2135,15 +1830,11 @@
     }
 
     function generateStrongPassword(len = 20) {
-      if (!state.pwFieldUnlocked && document.getElementById('pw-edit-id').value) {
-        return showToast('Déverrouille d'abord le champ mot de passe pour le remplacer.');
-      }
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_+=';
       const bytes = randomBytes(len);
       let out = '';
       for (let i = 0; i < len; i++) out += chars[bytes[i] % chars.length];
       const el = document.getElementById('pw-secret');
-      el.readOnly = false;
       el.value = out;
       el.type = 'text';
       showToast('Mot de passe fort généré.');
