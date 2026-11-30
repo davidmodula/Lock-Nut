@@ -52,7 +52,6 @@
 
     .hidden { display: none !important; }
 
-    /* Buttons & Inputs */
     button {
       font-family: inherit;
       cursor: pointer;
@@ -132,7 +131,6 @@
 
     .field-group { margin-bottom: 14px; }
 
-    /* Auth / Setup Screens */
     .center-screen {
       min-height: 100dvh;
       display: flex;
@@ -203,7 +201,6 @@
     }
     .bio-btn:active { transform: scale(0.93); }
 
-    /* Main App Layout */
     .app-shell {
       max-width: 680px;
       margin: 0 auto;
@@ -275,7 +272,6 @@
 
     .view-container { padding: 14px 16px; }
 
-    /* Search & Chips */
     .search-box {
       position: relative;
       margin-bottom: 12px;
@@ -324,7 +320,6 @@
       color: var(--gold-light);
     }
 
-    /* Cards */
     .card {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -389,7 +384,6 @@
 
     .item-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-    /* FAB */
     .fab {
       position: fixed;
       right: 18px;
@@ -409,7 +403,6 @@
     }
     .fab:active { transform: scale(0.94); }
 
-    /* Bottom Navigation */
     .bottom-nav {
       position: fixed;
       left: 0; right: 0; bottom: 0;
@@ -440,7 +433,6 @@
       background: rgba(212, 175, 55, 0.1);
     }
 
-    /* Clipboard Banner */
     .clip-banner {
       position: fixed;
       top: 66px;
@@ -460,7 +452,6 @@
       font-size: 0.84rem;
     }
 
-    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -500,7 +491,6 @@
       color: var(--gold-light);
     }
 
-    /* Markdown Note Viewer */
     .md-view {
       line-height: 1.6;
       font-size: 0.94rem;
@@ -821,20 +811,21 @@
         </div>
       </div>
 
-      <!-- Joplin Importer -->
+      <!-- Joplin Importer (.jex & .md) -->
       <div class="card">
-        <h3 style="margin:0 0 8px;color:var(--gold-light);">📥 Importateur Joplin (.md) local</h3>
+        <h3 style="margin:0 0 8px;color:var(--gold-light);">📥 Importateur Joplin (.jex / .md) local</h3>
         <p class="small-muted" style="margin-top:0;">
-          Exporte tes carnets depuis Joplin en <strong>Markdown (.md)</strong>, puis sélectionne un ou plusieurs fichiers ici. Tout est traité localement sur ton appareil avant chiffrement.
+          Sélectionne ton archive <strong>.jex</strong> exportée depuis Joplin (ou tes fichiers <strong>.md</strong>). En mode <strong>Intelligent</strong>, les carnets de mots de passe (comme <em>PPW</em>) sont découpés paragraphe par paragraphe en fiches individuelles, tandis que tes autres notes vont dans l'onglet <strong>Notes</strong>.
         </p>
         <div class="field-group">
-          <label class="field-label">Importer vers</label>
+          <label class="field-label">Mode d'importation</label>
           <select id="joplin-target" class="input">
-            <option value="notes">Notes sécurisées (conserve tout le Markdown)</option>
-            <option value="passwords">Mots de passe (détecte identifiants & mots de passe)</option>
+            <option value="smart">Intelligent (découpe les mots de passe par paragraphe + garde les autres notes)</option>
+            <option value="passwords">Tout découper vers Mots de passe (par paragraphe et catégorie)</option>
+            <option value="notes">Tout importer tel quel vers Notes sécurisées</option>
           </select>
         </div>
-        <input id="joplin-files" type="file" accept=".md,.txt" multiple class="input" onchange="handleJoplinImport(event)" />
+        <input id="joplin-files" type="file" accept=".jex,.tar,.md,.txt,application/x-tar,application/octet-stream" multiple class="input" onchange="handleJoplinImport(event)" />
       </div>
 
       <!-- Emergency Recovery & Local Backup -->
@@ -939,13 +930,11 @@
       </div>
       <input type="hidden" id="note-edit-id" />
 
-      <!-- View Mode -->
       <div id="note-view-panel">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;" id="note-view-meta"></div>
         <div id="note-md-rendered" class="md-view"></div>
       </div>
 
-      <!-- Edit Mode -->
       <div id="note-edit-panel" class="hidden">
         <div class="field-group">
           <label class="field-label">Titre</label>
@@ -1113,7 +1102,6 @@
       return crypto.subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
     }
 
-    // Combine Master Password PBKDF2 + Device Secret via HKDF-SHA256
     async function deriveDeviceBoundKey(masterPassword, deviceSecretBytes, saltBytes) {
       const mpBits = await derivePbkdf2Bits(masterPassword, saltBytes, 600000);
       const combined = new Uint8Array(mpBits.length + deviceSecretBytes.length);
@@ -1145,11 +1133,10 @@
       return new Uint8Array(pt);
     }
 
-    // Create & persist non-extractable local wrapping key + device secret in IndexedDB
     async function provisionLocalDevice() {
       const nonExtractableKey = await crypto.subtle.generateKey(
         { name: 'AES-GCM', length: 256 },
-        false, // NON-EXTRACTABLE: cannot be exported from this browser/device
+        false,
         ['encrypt', 'decrypt']
       );
       const deviceId = 'DEV-' + Array.from(randomBytes(6)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -1175,11 +1162,11 @@
     // 3. APPLICATION STATE
     // =========================================================================
     const state = {
-      vdk: null, // Active CryptoKey (AES-256-GCM) in RAM only while unlocked
-      vdkRaw: null, // Raw bytes in RAM only while unlocked (for bio wrapping)
-      vaultEnvelope: null, // Encrypted file structure
-      data: null, // Decrypted JSON { passwords, notes, categories, notebooks, settings }
-      recoveryKeySession: null, // Shown after creation or fetched on demand
+      vdk: null,
+      vdkRaw: null,
+      vaultEnvelope: null,
+      data: null,
+      recoveryKeySession: null,
       activeTab: 'passwords',
       pwCategory: 'Tous',
       noteBook: 'Tous',
@@ -1210,15 +1197,12 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
 
-      // Reset inactivity timer on user interaction
       ['click', 'keydown', 'touchstart'].forEach(ev =>
         document.addEventListener(ev, resetAutoLockTimer, { passive: true })
       );
 
-      // Lock when app goes to background for > 30s or immediately if desired
       document.addEventListener('visibilitychange', () => {
         if (document.hidden && state.vdk) {
-          // Keep timer strict
           resetAutoLockTimer();
         }
       });
@@ -1340,7 +1324,6 @@
         const plainBytes = await aesDecryptBytes(vdk, oldEnv.payload);
         const data = JSON.parse(td.decode(plainBytes));
 
-        // Provision THIS new device and re-bind the vault to it (revoking old device)
         const { deviceId, deviceSecret } = await provisionLocalDevice();
         const saltDevice = randomBytes(16);
         const deviceBoundKey = await deriveDeviceBoundKey(newPw, deviceSecret, saltDevice);
@@ -1733,7 +1716,7 @@
 
       const container = document.getElementById('pw-list');
       if (!list.length) {
-        container.innerHTML = `<div class="empty-state">Aucun mot de passe ici.<br/>Clique sur <strong>+</strong> pour en ajouter un ou importe tes fichiers Joplin dans <strong>Sécurité</strong>.</div>`;
+        container.innerHTML = `<div class="empty-state">Aucun mot de passe ici.<br/>Clique sur <strong>+</strong> pour en ajouter un ou importe ton fichier Joplin (.jex / .md) dans <strong>Sécurité</strong>.</div>`;
         return;
       }
 
@@ -1879,7 +1862,7 @@
 
       const container = document.getElementById('note-list');
       if (!list.length) {
-        container.innerHTML = `<div class="empty-state">Aucune note sécurisée.<br/>Clique sur <strong>+</strong> ou importe tes fichiers Joplin <strong>.md</strong> dans l'onglet Sécurité.</div>`;
+        container.innerHTML = `<div class="empty-state">Aucune note sécurisée.<br/>Clique sur <strong>+</strong> ou importe ton archive Joplin <strong>.jex / .md</strong> dans l'onglet Sécurité.</div>`;
         return;
       }
 
@@ -1962,7 +1945,6 @@
         `<span class="badge-cat">${escapeHtml(book)}</span>` +
         tags.map(t => `<span class="badge-cat">#${escapeHtml(t)}</span>`).join('');
 
-      // Safe minimal Markdown renderer with interactive checkboxes & copyable secret code blocks
       let html = '';
       const lines = body.split('\n');
       let inCode = false;
@@ -2073,54 +2055,327 @@
     }
 
     // =========================================================================
-    // 10. JOPLIN .MD LOCAL IMPORTER
+    // 10. JOPLIN .JEX (TAR) & .MD SMART PARAGRAPH SPLITTER IMPORTER
     // =========================================================================
-    async function handleJoplinImport(event) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-      const target = document.getElementById('joplin-target').value;
-      let count = 0;
+    function extractTarFiles(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const files = [];
+      let offset = 0;
 
-      for (const f of files) {
-        const content = await f.text();
-        const title = f.name.replace(/\.(md|txt)$/i, '');
+      while (offset + 512 <= bytes.length) {
+        const header = bytes.subarray(offset, offset + 512);
+        let allZero = true;
+        for (let i = 0; i < 512; i++) {
+          if (header[i] !== 0) { allZero = false; break; }
+        }
+        if (allZero) break;
 
-        if (target === 'notes') {
-          if (!state.data.notebooks.includes('Import Joplin')) state.data.notebooks.push('Import Joplin');
-          state.data.notes.unshift({
-            id: 'nt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            title,
-            notebook: 'Import Joplin',
-            tags: ['joplin'],
-            body: content,
-            pinned: false,
-            updatedAt: new Date().toISOString()
+        const nameRaw = td.decode(header.subarray(0, 100)).replace(/\0.*$/, '').trim();
+        const sizeOctal = td.decode(header.subarray(124, 136)).replace(/\0.*$/, '').trim();
+        const typeFlag = String.fromCharCode(header[156] || 48);
+        const prefixRaw = td.decode(header.subarray(345, 500)).replace(/\0.*$/, '').trim();
+
+        const fileSize = parseInt(sizeOctal, 8) || 0;
+        const fullName = prefixRaw ? (prefixRaw + '/' + nameRaw) : nameRaw;
+        const dataStart = offset + 512;
+        const dataEnd = dataStart + fileSize;
+
+        if ((typeFlag === '0' || typeFlag === '\0' || header[156] === 0) && fileSize > 0 && dataEnd <= bytes.length) {
+          files.push({
+            name: fullName,
+            data: bytes.subarray(dataStart, dataEnd)
           });
-          count++;
+        }
+
+        const blocks = Math.ceil(fileSize / 512);
+        offset = dataStart + blocks * 512;
+      }
+      return files;
+    }
+
+    function parseJoplinRawItem(rawText, fallbackName) {
+      const lines = rawText.replace(/\r\n/g, '\n').split('\n');
+      let metaStart = lines.length;
+      const meta = {};
+
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i].trim();
+        if (!line) {
+          if (Object.keys(meta).length > 0) {
+            metaStart = i;
+            break;
+          }
+          continue;
+        }
+        const m = line.match(/^([a-zA-Z0-9_]+):\s*(.*)$/);
+        if (m) {
+          meta[m[1]] = m[2].trim();
         } else {
-          // Parse sections or key-value lines into password entries
-          const userMatch = content.match(/(?:user|username|login|identifiant|courriel|email)\s*[:=]\s*(.+)/i);
-          const pwMatch = content.match(/(?:pass|password|mdp|mot de passe|pwd)\s*[:=]\s*(.+)/i);
-          const urlMatch = content.match(/https?:\/\/[^\s)]+/i);
-          if (!state.data.categories.includes('Import Joplin')) state.data.categories.push('Import Joplin');
-          state.data.passwords.unshift({
-            id: 'pw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            title,
-            category: 'Import Joplin',
-            username: userMatch ? userMatch[1].trim() : '',
-            password: pwMatch ? pwMatch[1].trim() : '',
-            url: urlMatch ? urlMatch[0].trim() : '',
-            notes: content,
-            favorite: false,
-            updatedAt: new Date().toISOString()
-          });
-          count++;
+          break;
         }
       }
 
-      await persistVaultLocally();
-      event.target.value = '';
-      showToast(`${count} fichier(s) Joplin importé(s) et chiffré(s) !`);
+      if (meta.type_ && meta.id) {
+        const contentLines = lines.slice(0, metaStart);
+        let titleIdx = contentLines.findIndex(l => l.trim().length > 0);
+        const title = titleIdx >= 0 ? contentLines[titleIdx].replace(/^#+\s*/, '').trim() : fallbackName;
+        const body = titleIdx >= 0 ? contentLines.slice(titleIdx + 1).join('\n').trim() : '';
+        return { isJoplinMeta: true, meta, title: title || fallbackName, body };
+      }
+
+      const firstLine = lines.find(l => l.trim().length > 0) || '';
+      const mdTitle = firstLine.startsWith('#')
+        ? firstLine.replace(/^#+\s*/, '').trim()
+        : fallbackName;
+      return { isJoplinMeta: false, meta: {}, title: mdTitle, body: rawText };
+    }
+
+    function isPasswordNote(title, notebookTitle) {
+      const combined = ((title || '') + ' ' + (notebookTitle || '')).toLowerCase();
+      return /\b(pw|ppw|mdp|pass|password|mot\s*de\s*passe|mots\s*de\s*passe|codes?|accès|acces|login|comptes?)\b/i.test(combined);
+    }
+
+    // Parse a multi-account paragraph block like:
+    //   Native instruments
+    //   dodj_beat@hotmail.com
+    //   969Racing
+    // OR:
+    //   Beatport
+    //   User. Op3r
+    //   dodj_beat@hotmail.com
+    //   969Racing
+    // OR single-line:
+    //   Nvidia avec dodjmix@gmail.com
+    function parseParagraphToAccount(blockLines, categoryName, fallbackTitle) {
+      const lines = blockLines.map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return null;
+
+      let title = lines[0].replace(/^#+\s*/, '').trim();
+      let username = '';
+      let password = '';
+      let url = '';
+      const extraNotes = [];
+
+      // Single-line pattern e.g. "Nvidia avec dodjmix@gmail.com"
+      if (lines.length === 1) {
+        const emailInline = lines[0].match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+        const urlInline = lines[0].match(/https?:\/\/[^\s)]+/i);
+        if (emailInline) {
+          username = emailInline[1];
+          title = lines[0].replace(emailInline[1], '').replace(/\b(avec|with|:|-)\b/gi, '').trim() || lines[0];
+        }
+        if (urlInline) url = urlInline[0];
+        extraNotes.push(lines[0]);
+        return {
+          id: 'pw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          title: title || fallbackTitle,
+          category: categoryName,
+          username,
+          password,
+          url,
+          notes: extraNotes.join('\n'),
+          favorite: false,
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      // Multi-line block: line 0 is Service title, remaining lines hold user/email/password/url
+      const remaining = lines.slice(1);
+      const unassigned = [];
+
+      for (const line of remaining) {
+        if (/^https?:\/\//i.test(line) && !url) {
+          url = line;
+          continue;
+        }
+        const labeledUser = line.match(/^(?:user\.?|username|login|identifiant|utilisateur|courriel|email|mail)\s*[:.=]?\s*(.+)$/i);
+        if (labeledUser) {
+          const val = labeledUser[1].trim();
+          if (!username) username = val;
+          else extraNotes.push(line);
+          continue;
+        }
+        const labeledPw = line.match(/^(?:pass|password|mdp|mot\s*de\s*passe|pwd|pin)\s*[:.=]?\s*(.+)$/i);
+        if (labeledPw) {
+          const val = labeledPw[1].trim();
+          if (!password) password = val;
+          else extraNotes.push(line);
+          continue;
+        }
+        // Email address without label
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(line)) {
+          if (!username) {
+            username = line;
+          } else {
+            // Already have a username (e.g. "User. Op3r"), keep email in notes so nothing is lost
+            extraNotes.push('Courriel : ' + line);
+          }
+          continue;
+        }
+        unassigned.push(line);
+      }
+
+      // Assign remaining lines: if username is still empty and there are 2+ lines, first is username & second is password;
+      // if username is already set and 1+ line remains, first unassigned line is the password!
+      if (!username && unassigned.length >= 2) {
+        username = unassigned.shift();
+        password = unassigned.shift();
+      } else if (username && !password && unassigned.length >= 1) {
+        password = unassigned.shift();
+      } else if (!username && !password && unassigned.length === 1) {
+        password = unassigned.shift();
+      }
+
+      if (unassigned.length) {
+        extraNotes.push(...unassigned);
+      }
+
+      return {
+        id: 'pw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        title: title || fallbackTitle,
+        category: categoryName,
+        username,
+        password,
+        url,
+        notes: extraNotes.join('\n'),
+        favorite: false,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function splitNoteIntoPasswordEntries(noteTitle, body, parentNotebook) {
+      // Category becomes the Joplin note title (e.g. "PW musique/studio"), cleaned of leading "PW " if desired or kept intact
+      const cleanCat = (noteTitle || parentNotebook || 'Import Joplin').trim();
+      if (!state.data.categories.includes(cleanCat)) {
+        state.data.categories.push(cleanCat);
+      }
+
+      // Split body by one or more blank lines into individual account blocks
+      const rawBlocks = (body || '')
+        .replace(/\r\n/g, '\n')
+        .split(/\n\s*\n+/)
+        .map(b => b.split('\n').map(l => l.trim()).filter(Boolean))
+        .filter(lines => lines.length > 0);
+
+      if (!rawBlocks.length) return 0;
+
+      let added = 0;
+      // Add in reverse so the top item in Joplin appears first in Lock-Nut
+      for (let i = rawBlocks.length - 1; i >= 0; i--) {
+        const entry = parseParagraphToAccount(rawBlocks[i], cleanCat, noteTitle);
+        if (entry) {
+          state.data.passwords.unshift(entry);
+          added++;
+        }
+      }
+      return added;
+    }
+
+    function addStandardNote(title, body, groupName, tags) {
+      const book = groupName || 'Import Joplin';
+      if (!state.data.notebooks.includes(book)) state.data.notebooks.push(book);
+      state.data.notes.unshift({
+        id: 'nt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        title: title || 'Sans titre',
+        notebook: book,
+        tags: tags && tags.length ? tags : ['joplin'],
+        body: body || '',
+        pinned: false,
+        updatedAt: new Date().toISOString()
+      });
+    }
+
+    async function handleJoplinImport(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      const mode = document.getElementById('joplin-target').value;
+      let pwCount = 0;
+      let noteCount = 0;
+
+      try {
+        for (const f of files) {
+          const lowerName = f.name.toLowerCase();
+
+          if (lowerName.endsWith('.jex') || lowerName.endsWith('.tar')) {
+            const buf = await f.arrayBuffer();
+            const entries = extractTarFiles(buf);
+            if (!entries.length) {
+              showToast('Archive .jex vide ou illisible.');
+              continue;
+            }
+
+            const folders = {};
+            const tagNames = {};
+            const noteTags = {};
+            const rawNotes = [];
+
+            for (const ent of entries) {
+              if (!ent.name.toLowerCase().endsWith('.md')) continue;
+              const text = td.decode(ent.data);
+              const fallback = ent.name.split('/').pop().replace(/\.md$/i, '');
+              const parsed = parseJoplinRawItem(text, fallback);
+
+              if (parsed.isJoplinMeta) {
+                const t = parsed.meta.type_;
+                if (t === '2') folders[parsed.meta.id] = parsed.title;
+                else if (t === '5') tagNames[parsed.meta.id] = parsed.title;
+                else if (t === '6') {
+                  const nid = parsed.meta.note_id;
+                  const tid = parsed.meta.tag_id;
+                  if (nid && tid) {
+                    noteTags[nid] = noteTags[nid] || [];
+                    noteTags[nid].push(tid);
+                  }
+                } else if (t === '1') {
+                  rawNotes.push(parsed);
+                }
+              } else {
+                rawNotes.push(parsed);
+              }
+            }
+
+            for (const rn of rawNotes) {
+              const parentTitle = rn.meta.parent_id ? folders[rn.meta.parent_id] : null;
+              const tags = (noteTags[rn.meta.id] || []).map(tid => tagNames[tid]).filter(Boolean);
+
+              if (mode === 'passwords' || (mode === 'smart' && isPasswordNote(rn.title, parentTitle))) {
+                pwCount += splitNoteIntoPasswordEntries(rn.title, rn.body, parentTitle);
+              } else {
+                addStandardNote(rn.title, rn.body, parentTitle || 'Import Joplin', tags);
+                noteCount++;
+              }
+            }
+          } else {
+            const content = await f.text();
+            const fallback = f.name.replace(/\.(md|txt)$/i, '');
+            const parsed = parseJoplinRawItem(content, fallback);
+
+            if (mode === 'passwords' || (mode === 'smart' && isPasswordNote(parsed.title, ''))) {
+              pwCount += splitNoteIntoPasswordEntries(parsed.title, parsed.body, 'Import Joplin');
+            } else {
+              addStandardNote(parsed.title, parsed.body, 'Import Joplin', ['joplin']);
+              noteCount++;
+            }
+          }
+        }
+
+        if (pwCount > 0 || noteCount > 0) {
+          await persistVaultLocally();
+          renderPasswords();
+          renderNotes();
+          const parts = [];
+          if (pwCount > 0) parts.push(`${pwCount} mot(s) de passe`);
+          if (noteCount > 0) parts.push(`${noteCount} note(s)`);
+          showToast(`Importé et chiffré : ${parts.join(' et ')} !`);
+        } else {
+          showToast('Aucun élément trouvé dans le fichier sélectionné.');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur d\'importation : ' + err.message);
+      } finally {
+        event.target.value = '';
+      }
     }
 
     // =========================================================================
